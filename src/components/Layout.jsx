@@ -1,0 +1,177 @@
+import React, { useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useRoom } from '../context/RoomContext';
+import SecurityModal from './SecurityModal';
+import AddExpenseModal from './AddExpenseModal';
+
+export default function Layout() {
+    const {
+        dataSyncEnabled,
+        enableSync,
+        disableSync,
+        resetData
+    } = useRoom();
+
+    const location = useLocation();
+    const [authModal, setAuthModal] = useState({ isOpen: false, type: null, payload: null });
+    const [showAddExpense, setShowAddExpense] = useState(false);
+
+    const handleAuthAction = (code, callback) => {
+        const { type } = authModal;
+
+        if (type === 'SYNC_ENABLE') {
+            const success = enableSync(code);
+            if (success) {
+                callback(true);
+            } else {
+                callback(false, 'Invalid Authorization Code');
+            }
+        } else if (type === 'RESET_DATA') {
+            resetData(code).then(success => {
+                if (success) {
+                    callback(true);
+                    alert("Data Reset Successfully");
+                } else {
+                    callback(false, 'Invalid Code');
+                }
+            });
+        }
+    };
+
+    const handleReset = () => {
+        setAuthModal({
+            isOpen: true,
+            type: 'RESET_DATA',
+            title: 'Reset All Data',
+            message: 'Enter code HUSSAIN456 to delete all transactions.'
+        });
+    };
+
+    return (
+        <div className="min-h-screen bg-gray-50 font-sans pb-24 text-gray-900 selection:bg-green-100 selection:text-green-900">
+            {/* Navbar */}
+            <nav className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-gray-200 px-4 sm:px-6 py-3 flex justify-between items-center">
+                <div className="flex items-center gap-2">
+                    <span className="text-lg sm:text-xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-green-600 to-emerald-800 truncate max-w-[150px] sm:max-w-none">
+                        Room Expense Manager
+                    </span>
+                    {/* Data Sync Toggle */}
+                    <button
+                        onClick={() => {
+                            if (dataSyncEnabled) {
+                                if (confirm("Turn OFF Data Sync? local changes won't be saved.")) disableSync();
+                            } else {
+                                setAuthModal({
+                                    isOpen: true,
+                                    type: 'SYNC_ENABLE',
+                                    title: 'Enable Data Sync',
+                                    message: 'Enter Device Authorization Code (6000040312)'
+                                });
+                            }
+                        }}
+                        className={`text-[9px] sm:text-[10px] leading-tight px-1.5 py-0.5 sm:px-2 sm:py-1 rounded border font-bold uppercase tracking-wider transition-all whitespace-nowrap ${dataSyncEnabled
+                            ? 'bg-green-100 text-green-700 border-green-200'
+                            : 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200'
+                            }`}
+                    >
+                        {dataSyncEnabled ? '● Device Authorized' : '○ Sync OFF'}
+                    </button>
+                </div>
+                {/* Desktop Nav Actions */}
+                <div className="hidden md:flex gap-2">
+                    <button
+                        onClick={handleReset}
+                        className="text-xs px-3 py-1.5 rounded-full border border-red-200 text-red-600 hover:bg-red-50 font-medium transition-colors"
+                    >
+                        Reset
+                    </button>
+                    <NavLink
+                        to="/history"
+                        className={({ isActive }) => `text-xs px-3 py-1.5 rounded-full font-bold transition-colors ${isActive ? 'bg-blue-100 text-blue-700' : 'bg-blue-50 text-blue-600 hover:bg-blue-100'}`}
+                    >
+                        History
+                    </NavLink>
+                    <NavLink
+                        to="/analytics"
+                        className={({ isActive }) => `text-xs px-3 py-1.5 rounded-full font-bold transition-colors ${isActive ? 'bg-gray-200 text-gray-800' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+                    >
+                        Analytics
+                    </NavLink>
+                    <NavLink
+                        to="/schedule"
+                        className={({ isActive }) => `text-xs px-3 py-1.5 rounded-full font-bold flex items-center gap-1 transition-colors ${isActive ? 'bg-orange-200 text-orange-800' : 'bg-orange-100 text-orange-700 hover:bg-orange-200'}`}
+                    >
+                        🍳 Schedule
+                    </NavLink>
+                </div>
+                {/* Mobile Reset Only */}
+                <div className="md:hidden">
+                    <button
+                        onClick={handleReset}
+                        className="text-[10px] px-2 py-1 rounded border border-red-200 text-red-600 bg-red-50 font-medium"
+                    >
+                        Reset
+                    </button>
+                </div>
+            </nav>
+
+            <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 space-y-6 sm:space-y-8 pb-32">
+                <Outlet />
+            </main>
+
+            {/* Primary Action Button (Bottom Right) */}
+            <div className="fixed bottom-20 right-4 sm:bottom-8 sm:right-6 z-40">
+                <button
+                    onClick={() => setShowAddExpense(true)}
+                    className="bg-gray-900 hover:bg-black text-white px-5 py-3 sm:px-6 sm:py-4 rounded-full shadow-2xl flex items-center gap-2 transform transition-transform hover:scale-105 active:scale-95 ring-4 ring-gray-100"
+                >
+                    <span className="text-xl sm:text-2xl font-light leading-none mb-1">+</span>
+                    <span className="font-bold tracking-wide text-sm sm:text-base">Expense</span>
+                </button>
+            </div>
+
+            {/* Mobile Bottom Nav */}
+            <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-2 flex justify-around items-center z-30 md:hidden shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] pb-6">
+                <NavLink
+                    to="/"
+                    className={({ isActive }) => `flex flex-col items-center gap-1 min-w-[60px] ${isActive ? 'text-green-600' : 'text-gray-400'}`}
+                >
+                    <span className="text-xl">🏠</span>
+                    <span className="text-[10px] font-medium">Home</span>
+                </NavLink>
+                <NavLink
+                    to="/history"
+                    className={({ isActive }) => `flex flex-col items-center gap-1 min-w-[60px] ${isActive ? 'text-blue-600' : 'text-gray-400'}`}
+                >
+                    <span className="text-xl">📜</span>
+                    <span className="text-[10px] font-medium">History</span>
+                </NavLink>
+                <NavLink
+                    to="/analytics"
+                    className={({ isActive }) => `flex flex-col items-center gap-1 min-w-[60px] ${isActive ? 'text-purple-600' : 'text-gray-400'}`}
+                >
+                    <span className="text-xl">📊</span>
+                    <span className="text-[10px] font-medium">Analytics</span>
+                </NavLink>
+                <NavLink
+                    to="/schedule"
+                    className={({ isActive }) => `flex flex-col items-center gap-1 min-w-[60px] ${isActive ? 'text-orange-600' : 'text-gray-400'}`}
+                >
+                    <span className="text-xl">👨‍🍳</span>
+                    <span className="text-[10px] font-medium">Schedule</span>
+                </NavLink>
+            </div>
+
+            <SecurityModal
+                isOpen={authModal.isOpen}
+                onClose={() => setAuthModal({ ...authModal, isOpen: false })}
+                title={authModal.title}
+                message={authModal.message}
+                onConfirm={handleAuthAction}
+            />
+            {showAddExpense && (
+                <AddExpenseModal onClose={() => setShowAddExpense(false)} />
+            )}
+        </div>
+    );
+}
